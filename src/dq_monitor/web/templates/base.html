@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · dq-monitor</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <a class="logo" href="/">dq-monitor</a>
+    <nav>
+      <a href="/">Обзор</a>
+      <a href="/checks">Проверки</a>
+      <a href="/runs">Прогоны</a>
+      <a href="/incidents">Инциденты</a>
+      <a href="/sources">Источники</a>
+    </nav>
+  </header>
+
+  <main>
+    {% if notice %}
+      <p class="notice">{{ notice }}</p>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer>Время в интерфейсе указано в UTC.</footer>
+</body>
+</html>

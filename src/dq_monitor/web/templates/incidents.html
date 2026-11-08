@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, pager %}
+
+{% block title %}Инциденты{% endblock %}
+
+{% block content %}
+  <h1>Инциденты</h1>
+  <p class="hint">
+    Инцидент открывается первым FAIL проверки и закрывается первым PASS после него.
+    Повторные FAIL относятся к тому же инциденту.
+  </p>
+
+  <form method="get" class="inline">
+    <label>
+      Состояние
+      <select name="state">
+        {% for key, label in [("open", "открытые"), ("closed", "закрытые"), ("all", "все")] %}
+          <option value="{{ key }}" {% if key == state %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="secondary">Показать</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr><th>Инцидент</th><th>Проверка</th><th>Состояние</th><th>Открыт</th><th>Закрыт</th></tr>
+    </thead>
+    <tbody>
+      {% for incident in incidents %}
+        <tr>
+          <td>#{{ incident.id }}</td>
+          <td><a href="/checks/{{ incident.check_id }}">{{ incident.check.name }}</a></td>
+          <td>{{ badge(incident.state) }}</td>
+          <td>{{ incident.opened_at|utc }}</td>
+          <td>{{ incident.closed_at|utc }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="empty">Инцидентов нет.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {{ pager(page_number, more, "state=" ~ state ~ "&") }}
+{% endblock %}

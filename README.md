@@ -121,6 +121,18 @@ UI: http://localhost:8081, пользователь `admin`, пароль из `
 Тот же выбор расписаний доступен без Airflow: `python -m dq_monitor run --due`.
 Шпаргалка запуска, демонстрация и устройство: [docs/airflow.md](docs/airflow.md).
 
+## Веб-интерфейс
+
+```bash
+pip install -e '.[web,dev,stand]'
+docker compose -f compose.yaml -f compose.web.yaml up -d --build
+```
+
+Открыть http://localhost:8000: формы восьми типов проверок, ручной запуск, графики,
+история и инциденты. Для данных полигона в поле «Время оценки» указывается модельное
+время (`python -m dq_stand status`). Подробности: [docs/web.md](docs/web.md).
+Требования к MVP: [docs/mvp-requirements.md](docs/mvp-requirements.md).
+
 ## Разработка
 
 ```bash

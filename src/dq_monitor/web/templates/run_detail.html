@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge %}
+
+{% block title %}Прогон #{{ run.id }}{% endblock %}
+
+{% block content %}
+  <h1>Прогон #{{ run.id }}</h1>
+
+  <table class="properties">
+    <tr><th>Время оценки</th><td>{{ run.logical_now|utc }}</td></tr>
+    <tr><th>Запуск</th><td>{{ "по расписанию" if run.trigger == "schedule" else "вручную" }}</td></tr>
+    <tr><th>Начат</th><td>{{ run.started_at|utc }}</td></tr>
+    <tr><th>Завершён</th><td>{{ run.finished_at|utc if run.finished_at else "нет" }}</td></tr>
+  </table>
+
+  <h2>Результаты</h2>
+  <table>
+    <thead>
+      <tr><th>Проверка</th><th>Статус</th><th>Значение</th><th>Норма</th><th>Время, мс</th><th>Сообщение</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td><a href="/checks/{{ row.check_id }}">{{ row.check.name }}</a></td>
+          <td>{{ badge(row.status) }}</td>
+          <td>{{ row.observed_value|number }}</td>
+          <td>{{ row.expected_low|number }} … {{ row.expected_high|number }}</td>
+          <td>{{ row.duration_ms }}</td>
+          <td>
+            {{ row.message }}
+            {% if row.details %}
+              <details>
+                <summary>подробности</summary>
+                <pre>{{ row.details|tojson(indent=2) }}</pre>
+              </details>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="empty">Результатов нет: в прогоне не было активных проверок.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

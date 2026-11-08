@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}Источники{% endblock %}
+
+{% block content %}
+  <h1>Источники</h1>
+
+  <h2>Подключения</h2>
+  <p class="hint">Пароль в базе не хранится: указывается имя переменной окружения, где он лежит.</p>
+  <table>
+    <thead>
+      <tr><th>Имя</th><th>Адрес</th><th>База</th><th>Пользователь</th><th>Переменная с паролем</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for source in sources %}
+        <tr>
+          <td>{{ source.name }}</td>
+          <td>{{ source.host }}:{{ source.port }}</td>
+          <td>{{ source.database }}</td>
+          <td>{{ source.username }}</td>
+          <td><code>{{ source.password_env }}</code></td>
+          <td>
+            <form method="post" action="/sources/{{ source.id }}/test" class="inline">
+              <button type="submit" class="secondary">Проверить связь</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="empty">Подключений нет.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <details>
+    <summary>Добавить подключение к PostgreSQL</summary>
+    <form method="post" action="/sources" class="editor">
+      <label>Имя <input name="name" required></label>
+      <label>Хост <input name="host" value="localhost" required></label>
+      <label>Порт <input name="port" value="5433" required></label>
+      <label>База данных <input name="database" required></label>
+      <label>Пользователь <input name="username" required></label>
+      <label>Переменная с паролем <input name="password_env" value="POSTGRES_PASSWORD" required></label>
+      <p><button type="submit">Добавить</button></p>
+    </form>
+  </details>
+
+  <h2>Таблицы под контролем</h2>
+  <table>
+    <thead>
+      <tr><th>Подключение</th><th>Таблица</th><th>Столбец партии</th><th>Столбец времени загрузки</th></tr>
+    </thead>
+    <tbody>
+      {% for dataset in datasets %}
+        <tr>
+          <td>{{ dataset.connection.name }}</td>
+          <td>{{ dataset.schema_name }}.{{ dataset.table_name }}</td>
+          <td>{{ dataset.batch_column or "—" }}</td>
+          <td>{{ dataset.loaded_at_column or "—" }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="empty">Таблиц нет.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if sources %}
+    <details>
+      <summary>Зарегистрировать таблицу</summary>
+      <form method="post" action="/datasets" class="editor">
+        <label>
+          Подключение
+          <select name="connection_id">
+            {% for source in sources %}
+              <option value="{{ source.id }}">{{ source.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Схема <input name="schema_name" value="dwh" required></label>
+        <label>Таблица <input name="table_name" required></label>
+        <label>Столбец партии (если есть) <input name="batch_column" placeholder="batch_date"></label>
+        <label>Столбец времени загрузки (если есть) <input name="loaded_at_column" placeholder="loaded_at"></label>
+        <label>Описание <input name="description"></label>
+        <p><button type="submit">Зарегистрировать</button></p>
+      </form>
+    </details>
+  {% endif %}
+{% endblock %}

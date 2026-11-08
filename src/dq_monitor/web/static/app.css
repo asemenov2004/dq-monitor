@@ -1,0 +1,94 @@
+/* Простое оформление: шапка с меню, таблицы и формы */
+
+body {
+  margin: 0;
+  font-family: system-ui, "Segoe UI", Arial, sans-serif;
+  font-size: 15px;
+  color: #222;
+  background: #fff;
+}
+
+a { color: #1a5fb4; }
+
+/* Шапка */
+.top {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 10px 24px;
+  background: #f2f2f2;
+  border-bottom: 1px solid #ccc;
+}
+.logo { font-weight: bold; font-size: 18px; color: #222; text-decoration: none; }
+.top nav { display: flex; gap: 18px; flex-wrap: wrap; }
+.top nav a { text-decoration: none; }
+.top nav a.current { font-weight: bold; color: #222; }
+
+main { max-width: 1200px; margin: 0 auto; padding: 8px 24px 32px; }
+footer { max-width: 1200px; margin: 0 auto; padding: 0 24px 24px; color: #777; font-size: 13px; }
+
+h1 { font-size: 24px; }
+h2 { font-size: 18px; margin-top: 28px; }
+
+.heading { display: flex; align-items: center; justify-content: space-between; }
+
+/* Таблицы */
+table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: #f2f2f2; font-weight: 600; }
+table.properties { width: auto; }
+table.properties th { width: 200px; }
+table.summary td { font-size: 20px; }
+td.empty, p.empty { color: #777; }
+pre { margin: 0; white-space: pre-wrap; font-size: 13px; }
+
+/* Статусы */
+.badge { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 12px; font-weight: bold; color: #fff; background: #888; }
+.badge.pass { background: #2e7d32; }
+.badge.fail, .badge.open { background: #c62828; }
+.badge.error { background: #ef6c00; }
+.badge.skip, .badge.pending, .badge.closed { background: #757575; }
+
+/* Формы */
+button, .button {
+  display: inline-block;
+  padding: 6px 14px;
+  font: inherit;
+  color: #fff;
+  background: #1a5fb4;
+  border: 1px solid #1a5fb4;
+  border-radius: 3px;
+  text-decoration: none;
+  cursor: pointer;
+}
+button.secondary, .button.secondary { color: #1a5fb4; background: #fff; }
+button:disabled { opacity: 0.6; cursor: wait; }
+
+input, select, textarea { font: inherit; padding: 4px 6px; border: 1px solid #aaa; border-radius: 3px; }
+
+form.inline { display: inline-flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin: 8px 0; }
+form.inline label { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+
+form.editor { max-width: 640px; }
+form.editor fieldset { margin: 12px 0; border: 1px solid #ccc; }
+form.editor label { display: flex; flex-direction: column; gap: 2px; margin: 8px 0; }
+form.editor label.checkbox { flex-direction: row; align-items: center; gap: 6px; }
+form.editor textarea { font-family: Consolas, monospace; }
+
+details { margin: 12px 0; }
+summary { cursor: pointer; color: #1a5fb4; }
+
+/* Сообщения */
+.notice { padding: 8px 12px; background: #e8f0fb; border: 1px solid #b6cdee; }
+.error { padding: 8px 12px; background: #fdecea; border: 1px solid #f1b0aa; }
+.error-text { color: #c62828; font-size: 13px; }
+.hint { color: #555; font-size: 13px; }
+.pager a { margin-right: 16px; }
+
+/* График в карточке проверки */
+svg.chart { width: 100%; max-width: 900px; height: auto; border: 1px solid #ccc; }
+svg.chart text { font-size: 12px; fill: #555; }
+svg.chart .axis { stroke: #999; }
+svg.chart .metric { fill: none; stroke: #1a5fb4; stroke-width: 2; }
+svg.chart .metric-dot { fill: #1a5fb4; }
+svg.chart .bound { fill: none; stroke: #c62828; stroke-dasharray: 5 4; }
