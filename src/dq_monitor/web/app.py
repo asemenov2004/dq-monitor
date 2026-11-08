@@ -30,6 +30,7 @@ from dq_monitor.meta.models import (
     Dataset,
     DqCheck,
     Incident,
+    Notification,
     Run,
 )
 from dq_monitor.report import format_value
@@ -348,6 +349,33 @@ def incidents_list(
         incidents=rows[:PAGE_SIZE],
         more=len(rows) > PAGE_SIZE,
         state=state,
+        page_number=page_number,
+    )
+
+
+@router.get("/notifications")
+def notifications_list(
+    request: Request,
+    session: DbSession,
+    status: str = "all",
+    page_number: PageNumber = 1,
+):
+    if status not in ("all", "pending", "sent", "failed"):
+        raise HTTPException(400, "Неизвестный статус доставки")
+    query = (
+        select(Notification)
+        .options(joinedload(Notification.incident).joinedload(Incident.check))
+        .order_by(Notification.id.desc())
+    )
+    if status != "all":
+        query = query.where(Notification.status == status)
+    rows = session.scalars(query.offset((page_number - 1) * PAGE_SIZE).limit(PAGE_SIZE + 1)).all()
+    return render(
+        request,
+        "notifications.html",
+        notifications=rows[:PAGE_SIZE],
+        more=len(rows) > PAGE_SIZE,
+        status=status,
         page_number=page_number,
     )
 
