@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, run_form, runs_table %}
+
+{% block title %}Обзор{% endblock %}
+
+{% block content %}
+  <div class="heading">
+    <h1>Обзор</h1>
+    <a class="button" href="/checks/new">Новая проверка</a>
+  </div>
+
+  <h2>Последний результат активных проверок</h2>
+  <table class="summary">
+    <tr>
+      <th>Активных проверок</th>
+      <th>PASS</th>
+      <th>FAIL</th>
+      <th>ERROR</th>
+      <th>SKIP</th>
+      <th>Не запускались</th>
+    </tr>
+    <tr>
+      <td>{{ active }} из {{ total }}</td>
+      <td><a href="/checks?status=pass">{{ counts.pass }}</a></td>
+      <td><a href="/checks?status=fail">{{ counts.fail }}</a></td>
+      <td><a href="/checks?status=error">{{ counts.error }}</a></td>
+      <td><a href="/checks?status=skip">{{ counts.skip }}</a></td>
+      <td><a href="/checks?status=pending">{{ counts.pending }}</a></td>
+    </tr>
+  </table>
+
+  <h2>Запуск вручную</h2>
+  {{ run_form(run_time) }}
+  <p class="hint">
+    Время оценки задаёт момент, на который проверяются данные: например, вчерашняя партия
+    считается относительно него. По умолчанию подставлено время последнего прогона.
+  </p>
+
+  <h2>Открытые инциденты</h2>
+  <table>
+    <thead>
+      <tr><th>Инцидент</th><th>Проверка</th><th>Открыт</th><th>Состояние</th></tr>
+    </thead>
+    <tbody>
+      {% for incident in incidents %}
+        <tr>
+          <td>#{{ incident.id }}</td>
+          <td><a href="/checks/{{ incident.check_id }}">{{ incident.check.name }}</a></td>
+          <td>{{ incident.opened_at|utc }}</td>
+          <td>{{ badge(incident.state) }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="empty">Открытых инцидентов нет.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Последние прогоны</h2>
+  {{ runs_table(runs) }}
+  <p><a href="/runs">Все прогоны</a></p>
+{% endblock %}

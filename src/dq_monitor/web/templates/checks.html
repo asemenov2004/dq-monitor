@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge %}
+
+{% block title %}Проверки{% endblock %}
+
+{% block content %}
+  <div class="heading">
+    <h1>Проверки</h1>
+    <a class="button" href="/checks/new">Новая проверка</a>
+  </div>
+
+  <form method="get" class="inline">
+    <label>
+      Последний статус
+      <select name="status">
+        <option value="all">все</option>
+        {% for s in ["pass", "fail", "error", "skip", "pending"] %}
+          <option value="{{ s }}" {% if s == status %}selected{% endif %}>
+            {{ "не запускалась" if s == "pending" else s.upper() }}
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      Таблица
+      <select name="dataset">
+        <option value="">все</option>
+        {% for d in datasets %}
+          <option value="{{ d.id }}" {% if d.id == dataset_id %}selected{% endif %}>
+            {{ d.schema_name }}.{{ d.table_name }}
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="secondary">Показать</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Проверка</th>
+        <th>Таблица</th>
+        <th>Тип</th>
+        <th>Последний результат</th>
+        <th>Расписание</th>
+        <th>Включена</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for check in checks %}
+        {% set result = results.get(check.id) %}
+        <tr>
+          <td><a href="/checks/{{ check.id }}">{{ check.name }}</a></td>
+          <td>{{ check.dataset.schema_name }}.{{ check.dataset.table_name }}</td>
+          <td>{{ labels[check.check_type] }}</td>
+          <td>
+            {{ badge(result.status if result else "pending") }}
+            {% if result %}{{ result.observed_value|number }}{% endif %}
+          </td>
+          <td><code>{{ check.schedule or "при каждом запуске" }}</code></td>
+          <td>{{ "да" if check.is_active else "нет" }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="empty">Проверок не найдено.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

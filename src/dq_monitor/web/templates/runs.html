@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, runs_table %}
+
+{% block title %}Прогоны{% endblock %}
+
+{% block content %}
+  <h1>Прогоны</h1>
+  <p class="hint">
+    Прогон выполняет активные проверки на заданное время оценки. Запуск вручную
+    не сдвигает расписание: плановые запуски выполняет Airflow.
+  </p>
+  {{ runs_table(runs) }}
+  {{ pager(page_number, more) }}
+{% endblock %}

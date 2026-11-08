@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}{{ "Изменение проверки" if check else "Новая проверка" }}{% endblock %}
+
+{% macro value(name, default="") -%}
+  {{ form.get(name, default) if form else default }}
+{%- endmacro %}
+
+{% block content %}
+  <h1>{{ "Изменение проверки" if check else "Новая проверка" }}</h1>
+
+  {% if error %}
+    <p class="error">{{ error }}</p>
+  {% endif %}
+
+  {% if not datasets %}
+    <p>Сначала <a href="/sources">добавьте подключение и зарегистрируйте таблицу</a>.</p>
+  {% else %}
+    <form method="post" class="editor">
+      <fieldset>
+        <legend>Основное</legend>
+
+        <label>
+          Название
+          <input name="name" maxlength="200" required
+                 value="{{ value('name', check.name if check else '') }}">
+        </label>
+
+        <label>
+          Таблица
+          <select name="dataset_id" required>
+            {% set current = value('dataset_id', check.dataset_id if check else '')|string %}
+            {% for d in datasets %}
+              <option value="{{ d.id }}" {% if current == d.id|string %}selected{% endif %}>
+                {{ d.connection.name }}: {{ d.schema_name }}.{{ d.table_name }}
+              </option>
+            {% endfor %}
+          </select>
+        </label>
+
+        <label>
+          Тип проверки
+          <select name="check_type" id="check-type">
+            {% for key, label in labels.items() %}
+              <option value="{{ key }}" {% if key == selected %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+
+        <label>
+          Важность
+          {% set severity = value('severity', check.severity if check else 'critical') %}
+          <select name="severity">
+            <option value="critical" {% if severity == "critical" %}selected{% endif %}>критическая</option>
+            <option value="warning" {% if severity == "warning" %}selected{% endif %}>предупреждение</option>
+          </select>
+        </label>
+
+        <label>
+          Расписание cron (UTC), пусто означает «при каждом запуске»
+          <input name="schedule" maxlength="100" placeholder="0 3 * * *"
+                 value="{{ value('schedule', check.schedule or '' if check else '') }}">
+        </label>
+
+        <label>
+          Описание
+          <textarea name="description" rows="2" maxlength="4000">{{ value('description', check.description or '' if check else '') }}</textarea>
+        </label>
+
+        <label class="checkbox">
+          {% set active = (form.get('is_active') == 'on') if form else (not check or check.is_active) %}
+          <input type="checkbox" name="is_active" {% if active %}checked{% endif %}>
+          Проверка включена
+        </label>
+      </fieldset>
+
+      {# Поля всех типов есть на странице, видна только группа выбранного типа (app.js) #}
+      {% for kind, fields in groups.items() %}
+        <fieldset data-check-kind="{{ kind }}" {% if kind != selected %}hidden disabled{% endif %}>
+          <legend>Параметры: {{ labels[kind] }}</legend>
+          {% for field in fields %}
+            <label>
+              {{ field.label }}{% if field.required %} *{% endif %}
+              {% if field.options %}
+                <select name="p_{{ field.name }}">
+                  {% for option in field.options %}
+                    <option value="{{ option }}" {% if option == field.value %}selected{% endif %}>{{ option }}</option>
+                  {% endfor %}
+                </select>
+              {% elif field.textarea %}
+                <textarea name="p_{{ field.name }}" rows="{{ 6 if field.name == 'sql' else 2 }}">{{ field.value }}</textarea>
+              {% else %}
+                <input name="p_{{ field.name }}" value="{{ field.value }}">
+              {% endif %}
+            </label>
+          {% endfor %}
+          {% if kind == "anomaly" %}
+            <p class="hint">Пока не накоплена история за окно, проверка возвращает SKIP.</p>
+          {% elif kind == "custom_sql" %}
+            <p class="hint">Запрос должен вернуть одно число: количество плохих строк.
+              Можно использовать параметры :batch_date и :logical_now.</p>
+          {% endif %}
+        </fieldset>
+      {% endfor %}
+
+      <p>
+        <button type="submit">Сохранить</button>
+        <a href="{{ '/checks/%d' % check.id if check else '/checks' }}">Отмена</a>
+      </p>
+    </form>
+  {% endif %}
+{% endblock %}

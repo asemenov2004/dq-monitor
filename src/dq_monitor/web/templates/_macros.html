@@ -1,0 +1,59 @@
+{# Общие элементы страниц #}
+
+{% macro badge(status) %}
+  {% set names = {
+    "pass": "PASS", "fail": "FAIL", "error": "ERROR", "skip": "SKIP",
+    "pending": "НЕ ЗАПУСКАЛАСЬ", "open": "ОТКРЫТ", "closed": "ЗАКРЫТ",
+  } %}
+  <span class="badge {{ status }}">{{ names.get(status, status) }}</span>
+{% endmacro %}
+
+
+{% macro run_form(run_time, check_id=None) %}
+  <form method="post" action="/runs" class="inline">
+    {% if check_id %}
+      <input type="hidden" name="check_id" value="{{ check_id }}">
+    {% endif %}
+    <label>
+      Время оценки
+      <input type="datetime-local" name="logical_now"
+             value="{{ run_time.strftime('%Y-%m-%dT%H:%M') }}" required>
+    </label>
+    <button type="submit">
+      {% if check_id %}Запустить проверку{% else %}Запустить все активные{% endif %}
+    </button>
+  </form>
+{% endmacro %}
+
+
+{% macro runs_table(runs) %}
+  <table>
+    <thead>
+      <tr><th>Прогон</th><th>Время оценки</th><th>Запуск</th><th>Завершён</th></tr>
+    </thead>
+    <tbody>
+      {% for run in runs %}
+        <tr>
+          <td><a href="/runs/{{ run.id }}">#{{ run.id }}</a></td>
+          <td>{{ run.logical_now|utc }}</td>
+          <td>{{ "по расписанию" if run.trigger == "schedule" else "вручную" }}</td>
+          <td>{{ run.finished_at|utc if run.finished_at else "нет" }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="empty">Прогонов пока нет.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endmacro %}
+
+
+{% macro pager(page_number, more, params="") %}
+  <p class="pager">
+    {% if page_number > 1 %}
+      <a href="?{{ params }}page_number={{ page_number - 1 }}">← новее</a>
+    {% endif %}
+    {% if more %}
+      <a href="?{{ params }}page_number={{ page_number + 1 }}">старее →</a>
+    {% endif %}
+  </p>
+{% endmacro %}
