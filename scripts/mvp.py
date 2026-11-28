@@ -5,6 +5,7 @@
 """
 
 import argparse
+import http.client
 import json
 import os
 import re
@@ -113,7 +114,8 @@ def bootstrap(values):
         try:
             api(base, "GET", "/system/ping")
             break
-        except (urllib.error.URLError, TimeoutError):
+        # Пока Mattermost стартует, он может принять соединение и сразу его разорвать
+        except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException):
             if attempt == 179:
                 raise SystemExit(
                     "Mattermost не запустился. Проверьте docker compose logs mattermost"

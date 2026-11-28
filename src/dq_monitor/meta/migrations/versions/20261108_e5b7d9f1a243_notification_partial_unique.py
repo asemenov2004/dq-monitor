@@ -17,8 +17,12 @@ depends_on = None
 
 def upgrade() -> None:
     """Обе исходные схемы приводятся к одному partial index без удаления строк."""
-    op.execute("ALTER TABLE notification DROP CONSTRAINT IF EXISTS uq_notification_incident_id_channel_event")
-    op.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_notification_outbox_event ON notification (incident_id, channel, event) WHERE channel IN ('email', 'mattermost')")
+    op.execute(
+        "ALTER TABLE notification DROP CONSTRAINT IF EXISTS uq_notification_incident_id_channel_event"
+    )
+    op.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_notification_outbox_event ON notification (incident_id, channel, event) WHERE channel IN ('email', 'mattermost')"
+    )
 
 
 def downgrade() -> None:

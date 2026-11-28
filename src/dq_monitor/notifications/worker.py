@@ -107,9 +107,17 @@ def process_once(engine: Engine, settings: NotificationSettings | None = None) -
                     Notification.status.in_(("pending", "failed")),
                     Notification.attempts < settings.max_attempts,
                     Notification.next_attempt_at <= now,
+                    # closed ждёт opened, чтобы порядок сообщений в канале сохранялся.
+                    # Если opened окончательно не доставлено, closed всё равно отправляется:
+                    # иначе сообщение о восстановлении не пришло бы никогда
                     (Notification.event == "opened")
                     | ~exists(channel_opened)
-                    | exists(channel_opened.where(opened.status == "sent")),
+                    | exists(channel_opened.where(opened.status == "sent"))
+                    | exists(
+                        channel_opened.where(
+                            opened.status == "failed", opened.next_attempt_at.is_(None)
+                        )
+                    ),
                 )
                 .order_by(Notification.id)
                 .limit(1)
