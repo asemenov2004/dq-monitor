@@ -145,7 +145,16 @@ def _run_checks_locked(
                 )
                 session.add(result)
                 session.flush()  # нужен id результата для инцидента
-                event = update_incident(session, check.id, result, logical_now)
+                try:
+                    # Точка сохранения: сбой инцидента или очереди уведомлений откатывает
+                    # только их, а результат проверки сохраняется и прогон продолжается.
+                    # На следующем прогоне инцидент будет обновлён заново
+                    with session.begin_nested():
+                        event = update_incident(session, check.id, result, logical_now)
+                except Exception as exc:
+                    event = None
+                    note = f" [инцидент не обновлён: {error_text(exc)}]"
+                    result.message = ((result.message or "") + note)[:MAX_MESSAGE_LENGTH]
                 session.commit()
 
                 dataset = check.dataset

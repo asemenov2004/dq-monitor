@@ -14,7 +14,14 @@ from fastapi.testclient import TestClient  # noqa: E402
 from dq_monitor.config import get_settings  # noqa: E402
 from dq_monitor.coordination import run_lock  # noqa: E402
 from dq_monitor.meta.migrate import upgrade  # noqa: E402
-from dq_monitor.meta.models import CheckResult, Connection, Dataset, DqCheck, Incident  # noqa: E402
+from dq_monitor.meta.models import (  # noqa: E402
+    CheckResult,
+    Connection,
+    Dataset,
+    DqCheck,
+    Incident,
+    Run,
+)
 from dq_monitor.web.app import create_app  # noqa: E402
 
 TEST_DB = f"dq_web_test_{uuid4().hex[:12]}"
@@ -269,6 +276,18 @@ def test_busy_run_returns_notice(client, web_engine):
     with run_lock(web_engine):
         response = post(client, "/runs", {"logical_now": NOW})
     assert "Уже выполняется" in response.text
+
+
+def test_inactive_check_launch_refused_and_bad_time_survives(client, web_engine):
+    post(client, "/checks/1/toggle")
+    response = post(client, "/runs", {"logical_now": NOW, "check_id": "1"})
+    assert "Проверка выключена" in response.text
+    with Session(web_engine) as s:
+        assert s.scalar(select(func.count()).select_from(Run)) == 0
+    # Нелепое время не роняет страницу: проверки получают error, прогон сохраняется
+    post(client, "/checks/1/toggle")
+    response = post(client, "/runs", {"logical_now": "0001-01-01T00:00"})
+    assert response.status_code == 200 and "ERROR" in response.text.upper()
 
 
 def test_filters_and_missing_records(client):

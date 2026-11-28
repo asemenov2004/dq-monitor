@@ -311,12 +311,15 @@ def create_app(engine: Engine | None = None, settings: Settings | None = None) -
             ids = [int(form["check_id"])] if form.get("check_id") else None
             if ids:
                 with Session(engine) as session:
-                    get_or_404(session, DqCheck, ids[0])
+                    if not get_or_404(session, DqCheck, ids[0]).is_active:
+                        # Прогон выполняет только активные проверки: иначе получился бы пустой
+                        raise ValueError("Проверка выключена: включите её, чтобы запустить")
             report = await run_in_threadpool(run_checks, engine, now, check_ids=ids)
             return redirect(
                 request, f"/runs/{report.run_id}", "Прогон завершён, результаты сохранены"
             )
-        except (ValueError, RunInProgressError) as exc:
+        # OverflowError: время за пределами допустимого диапазона, например 0001-01-01
+        except (ValueError, OverflowError, RunInProgressError) as exc:
             return redirect(request, "/runs", str(exc))
 
     @app.get("/runs")

@@ -407,6 +407,33 @@ def test_missing_password_variable_gives_error(fresh):
     assert "DQ_TEST_NO_SUCH_VARIABLE" in report.items[0].outcome.message
 
 
+def test_incident_failure_does_not_abort_run(fresh, monkeypatch):
+    import dq_monitor.notifications.outbox as outbox
+
+    def broken_queue(*args, **kwargs):
+        raise RuntimeError("очередь уведомлений недоступна")
+
+    monkeypatch.setattr(outbox, "queue_event", broken_queue)
+    execute(fresh, f"UPDATE dwh.orders SET o_custkey = NULL WHERE o_orderkey = {ORDER_IN_BATCH}")
+    report = run(fresh)
+
+    # Прогон дошёл до конца: все проверки выполнены и сохранены, прогон закрыт
+    assert len(report.items) == ALL_CHECKS
+    assert with_status(report, FAIL) == {"orders_custkey_not_null"}
+    with Session(fresh) as s:
+        assert s.get(Run, report.run_id).finished_at is not None
+        saved = s.scalars(select(CheckResult).where(CheckResult.run_id == report.run_id)).all()
+    assert len(saved) == ALL_CHECKS
+    failed = next(r for r in saved if r.status == FAIL)
+    assert "инцидент не обновлён" in failed.message
+    # Инцидент вместе с уведомлениями откатан целиком, без «полуоткрытого» состояния
+    assert incidents(fresh, "orders_custkey_not_null") == []
+
+    # Очередь починилась: следующий прогон открывает инцидент
+    monkeypatch.undo()
+    assert event(run(fresh), "orders_custkey_not_null") == "opened"
+
+
 def test_inactive_checks_are_skipped(fresh):
     execute(fresh, "UPDATE dq_check SET is_active = false WHERE name = 'orders_custkey_not_null'")
     execute(fresh, f"UPDATE dwh.orders SET o_custkey = NULL WHERE o_orderkey = {ORDER_IN_BATCH}")
