@@ -288,10 +288,12 @@ async def launch_run(request: Request):
         check_ids = [int(form["check_id"])] if form.get("check_id") else None
         if check_ids:
             with Session(engine) as session:
-                get_or_404(session, DqCheck, check_ids[0])
+                if not get_or_404(session, DqCheck, check_ids[0]).is_active:
+                    raise ValueError("Проверка выключена: включите её, чтобы запустить")
         # Прогон блокирующий, поэтому выполняется в отдельном потоке
         report = await run_in_threadpool(run_checks, engine, logical_now, check_ids=check_ids)
-    except (ValueError, RunInProgressError) as exc:
+    except (ValueError, OverflowError, RunInProgressError) as exc:
+        # OverflowError: время вне допустимого диапазона, например 0001-01-01
         return redirect("/runs", str(exc))
     return redirect(f"/runs/{report.run_id}", "Прогон завершён")
 

@@ -85,12 +85,13 @@ def process_once(engine: Engine, settings: NotificationSettings | None = None) -
         opened.channel == Notification.channel,
         opened.event == "opened",
     )
-    # Закрытие можно отправлять, если открытие уже отправлено или его нет вовсе.
-    # Иначе ждём, чтобы «закрыт» не пришло раньше «открыт».
+    # Закрытие можно отправлять, если открытие уже отправлено, окончательно не удалось
+    # или его нет вовсе. Иначе ждём, чтобы «закрыт» не пришло раньше «открыт».
     ready_to_send = (
         (Notification.event == "opened")
         | ~exists(opened_message)
         | exists(opened_message.where(opened.status == "sent"))
+        | exists(opened_message.where(opened.status == "failed", opened.next_attempt_at.is_(None)))
     )
     with worker_lock(engine) as conn, Session(conn, expire_on_commit=False) as session:
         # Процесс мог упасть во время последней попытки: такие сообщения

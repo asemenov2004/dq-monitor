@@ -233,7 +233,9 @@ class Notification(Base):
     __table_args__ = (
         Index(
             "uq_notification_outbox_event",
-            "incident_id", "channel", "event",
+            "incident_id",
+            "channel",
+            "event",
             unique=True,
             postgresql_where=text("channel IN ('email', 'mattermost')"),
         ),
