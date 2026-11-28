@@ -11,7 +11,7 @@ from dq_monitor.meta.models import CheckResult, DqCheck
 
 
 def validate_schedule(schedule: str | None) -> str | None:
-    """NULL = каждый минутный тик. Cron только из пяти полей, без секунд и макросов."""
+    """Пустое расписание означает «при каждом запуске планировщика». Cron из пяти полей."""
     if schedule is None:
         return None
     fields = schedule.split()
@@ -41,10 +41,11 @@ def latest_slot(schedule: str | None, now: datetime) -> datetime:
 
 
 def due_slots(session: Session, now: datetime) -> dict[int, datetime]:
-    """Пропущенные интервалы объединяются в один, исторический backfill не выполняется.
+    """Какие проверки пора выполнить. Пропущенные интервалы не догоняются: выполняется один.
 
-    Новая проверка подхватывается на первом тике. FAIL/ERROR считаются обработанной
-    попыткой: повтор возможен на следующем интервале, а не каждую минуту одного интервала.
+    Новая проверка выполняется при первом же запуске планировщика. Результат FAIL или
+    ERROR тоже считается выполнением: повтор будет в следующем интервале cron,
+    а не каждую минуту.
     """
     previous = dict(
         session.execute(

@@ -25,35 +25,26 @@ with DAG(
     @task(task_id="run_due_checks", retries=0, execution_timeout=timedelta(minutes=30))
     def execute_checks(params=None, dag_run=None):
         # Импорты и подключение к базе только во время задачи, не при разборе DAG.
+        # Вся логика в ядре (dq_monitor.orchestration), здесь только перевод итога в статус.
         import logging
 
         from airflow.exceptions import AirflowException, AirflowSkipException
 
-        from dq_monitor.coordination import RunInProgressError
         from dq_monitor.db import meta_engine
-        from dq_monitor.report import format_run
-        from dq_monitor.runner import as_aware_utc, run_checks
-        from dq_monitor.scheduling import run_due_checks
+        from dq_monitor.orchestration import run_task
 
-        now_text = (params or {}).get("logical_now")
-        logical_now = as_aware_utc(datetime.fromisoformat(now_text)) if now_text else None
+        run_type = getattr(dag_run, "run_type", "manual")
         engine = meta_engine()
         try:
-            try:
-                run_type = getattr(dag_run, "run_type", "manual")
-                run_type = getattr(run_type, "value", run_type)
-                if run_type == "scheduled":
-                    report = run_due_checks(engine)
-                else:
-                    report = run_checks(engine, logical_now or datetime.now(UTC))
-            except RunInProgressError as exc:
-                raise AirflowSkipException(str(exc)) from exc
-            if report is None:
-                raise AirflowSkipException("Нет наступивших проверок")
-            logging.info("\n%s", format_run(report))
-            if not report.ok:
-                raise AirflowException(f"Прогон {report.run_id}: найдены нарушения или ошибки")
+            result = run_task(
+                engine, getattr(run_type, "value", run_type), (params or {}).get("logical_now")
+            )
         finally:
             engine.dispose()
+        logging.info("\n%s", result.log)
+        if result.state == "skipped":
+            raise AirflowSkipException(result.message)
+        if result.state == "failed":
+            raise AirflowException(result.message)
 
     execute_checks()

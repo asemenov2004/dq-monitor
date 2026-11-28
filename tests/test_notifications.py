@@ -421,7 +421,7 @@ def test_cli_once_real_process(fresh, module):
     assert "RuntimeWarning" not in result.stderr
 
 
-def test_retry_exhaustion_blocks_close_only_for_failed_channel(fresh, monkeypatch):
+def test_close_waits_for_retries_then_is_delivered_after_terminal_failure(fresh, monkeypatch):
     queue(fresh, close=True)
 
     def deliver(channel, message, config):
@@ -440,10 +440,20 @@ def test_retry_exhaustion_blocks_close_only_for_failed_channel(fresh, monkeypatc
     assert email_close.status == "pending" and email_close.attempts == 0
     assert worker.process_once(fresh, config) == 0
     due(fresh)
-    assert worker.process_once(fresh, config) == 1
-    email_open = rows(fresh)[0]
+    # Последняя попытка открытия падает, и в том же проходе закрытие перестаёт его ждать:
+    # почта всё ещё недоступна, поэтому закрытие тоже уходит на повтор
+    assert worker.process_once(fresh, config) == 2
+    email_open, _, email_close, _ = rows(fresh)
     assert email_open.attempts == 2 and email_open.next_attempt_at is None
     assert email_open.sent_at is None
+    assert email_close.status == "failed" and email_close.attempts == 1
+    # Почта починилась: сообщение о восстановлении доставляется, открытие остаётся failed
+    monkeypatch.setattr(worker, "deliver", lambda channel, message, config: None)
+    due(fresh)
+    assert worker.process_once(fresh, config) == 1
+    email_open, _, email_close, _ = rows(fresh)
+    assert email_open.status == "failed"
+    assert email_close.status == "sent"
     assert worker.process_once(fresh, config) == 0
 
 
@@ -498,17 +508,22 @@ def test_last_crashed_attempt_recovers_to_terminal_failed(fresh, monkeypatch):
     class Crash(BaseException):
         pass
 
-    monkeypatch.setattr(worker, "deliver", Mock(side_effect=Crash))
+    deliver = Mock(side_effect=Crash)
+    monkeypatch.setattr(worker, "deliver", deliver)
     config = settings(enabled=True, channels="email", max_attempts=1)
     with pytest.raises(Crash):
         worker.process_once(fresh, config)
     assert rows(fresh)[0].status == "pending"
     assert worker.process_once(fresh, config) == 0
+    deliver.side_effect = None
     due(fresh)
-    assert worker.process_once(fresh, config) == 0
+    # Зависшее открытие переводится в окончательный failed без повторной отправки,
+    # после этого закрытие доставляется
+    assert worker.process_once(fresh, config) == 1
     opened, _, closed, _ = rows(fresh)
     assert opened.status == "failed" and opened.attempts == 1 and opened.next_attempt_at is None
-    assert closed.status == "pending" and closed.attempts == 0
+    assert closed.status == "sent" and closed.attempts == 1
+    assert deliver.call_count == 2  # одна оборванная попытка открытия и одно закрытие
 
 
 def test_runner_records_incidents_without_delivery(fresh, monkeypatch):
