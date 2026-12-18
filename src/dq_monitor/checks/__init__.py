@@ -3,7 +3,17 @@
 from typing import Any
 
 from dq_monitor.checks.anomaly import AnomalyCheck
-from dq_monitor.checks.base import ERROR, FAIL, PASS, SKIP, Check, CheckContext, Outcome, Query
+from dq_monitor.checks.base import (
+    ERROR,
+    FAIL,
+    PASS,
+    SKIP,
+    Check,
+    CheckContext,
+    Outcome,
+    Query,
+    validate_scope,
+)
 from dq_monitor.checks.custom_sql import CustomSqlCheck
 from dq_monitor.checks.freshness import FreshnessCheck
 from dq_monitor.checks.not_null import NotNullCheck
@@ -37,6 +47,7 @@ __all__ = [
     "Outcome",
     "Query",
     "create_check",
+    "validate_scope",
 ]
 
 

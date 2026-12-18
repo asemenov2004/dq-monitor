@@ -130,15 +130,15 @@ checks:
   - name: customer_pk_unique
     dataset: dwh.customer
     type: unique
-    params: {columns: [c_custkey]}
+    params: {scope: table, columns: [c_custkey]}
 
   - name: customer_nation_fk
     dataset: dwh.customer
     type: referential
-    params: {column: c_nationkey, ref_table: dwh.nation, ref_column: n_nationkey}
+    params: {scope: table, column: c_nationkey, ref_table: dwh.nation, ref_column: n_nationkey}
 
   - name: nation_row_count
     dataset: dwh.nation
     type: row_count
     description: В TPC-H ровно 25 стран
-    params: {min: 25, max: 25}
+    params: {scope: table, min: 25, max: 25}

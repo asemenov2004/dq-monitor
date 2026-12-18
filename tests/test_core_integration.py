@@ -478,6 +478,18 @@ checks:
         load(broken)
     assert stored_params() == params_before
 
+    # batch у справочника без столбца партии отклоняется, table принимается
+    # Префикс tmp_: фикстура не включает такие проверки в следующих тестах
+    reference = base + (
+        "  - {name: tmp_ref, dataset: dwh.nation, type: row_count, params: {min: 25}}\n"
+    )
+    with pytest.raises(CatalogError, match="dwh.nation / tmp_ref: У таблицы нет столбца партии"):
+        load(reference)
+    assert stored_params() == params_before
+    assert load(reference.replace("{min: 25}", "{scope: table, min: 25}")).added == [
+        "dwh.nation / tmp_ref"
+    ]
+
     with pytest.raises(CatalogError, match="nowhere не зарегистрировано"):
         load(base.replace("tpch_warehouse", "nowhere"))
 

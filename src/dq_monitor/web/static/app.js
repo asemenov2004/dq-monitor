@@ -27,6 +27,34 @@ if (typeSelect) {
   showParameters();
 }
 
+// Область batch имеет смысл только у таблицы со столбцом партии (справочники
+// проверяются целиком). Сервер это тоже проверяет, здесь только подсказка в форме.
+const datasetSelect = document.querySelector("select[name=dataset_id]");
+
+function limitScope() {
+  const table = datasetSelect.selectedOptions[0];
+  const hasBatch = !table || table.dataset.batch === "yes";
+  for (const scope of document.querySelectorAll("select[name=p_scope]")) {
+    const batch = scope.querySelector("option[value=batch]");
+    if (!batch) {
+      continue;
+    }
+    batch.disabled = !hasBatch;
+    if (!hasBatch && scope.value === "batch") {
+      scope.value = "table";
+      scope.dataset.switched = "yes"; // переключили мы, а не пользователь
+    } else if (hasBatch && scope.dataset.switched) {
+      scope.value = "batch";
+      delete scope.dataset.switched;
+    }
+  }
+}
+
+if (datasetSelect) {
+  datasetSelect.addEventListener("change", limitScope);
+  limitScope();
+}
+
 // Прогон может идти несколько секунд: блокируем кнопку, чтобы не нажали дважды
 for (const form of document.querySelectorAll("form[method=post]")) {
   form.addEventListener("submit", () => {

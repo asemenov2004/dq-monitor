@@ -20,6 +20,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
+from dq_monitor.checks import create_check, validate_scope
 from dq_monitor.config import Settings, get_settings
 from dq_monitor.connectors import connector_for
 from dq_monitor.coordination import RunInProgressError
@@ -200,7 +201,7 @@ def new_check(request: Request, session: DbSession):
 
 
 @router.post("/checks/new")
-async def create_check(request: Request, session: DbSession):
+async def add_check(request: Request, session: DbSession):
     return save_check(request, session, await request.form())
 
 
@@ -245,7 +246,8 @@ def save_check(request, session, form, check=None):
     """Параметры проверяет та же модель, что и ядро (см. forms.check_form)."""
     try:
         values = check_form(form)
-        get_or_404(session, Dataset, values["dataset_id"])
+        dataset = get_or_404(session, Dataset, values["dataset_id"])
+        validate_scope(create_check(values["check_type"], values["params"]), dataset.batch_column)
         if check is None:
             check = DqCheck(**values)
             session.add(check)
