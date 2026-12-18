@@ -31,12 +31,14 @@
           <select name="dataset_id" required>
             {% set current = value('dataset_id', check.dataset_id if check else '')|string %}
             {% for d in datasets %}
-              <option value="{{ d.id }}" {% if current == d.id|string %}selected{% endif %}>
+              <option value="{{ d.id }}" data-batch="{{ 'yes' if d.batch_column else 'no' }}"
+                      {% if current == d.id|string %}selected{% endif %}>
                 {{ d.connection.name }}: {{ d.schema_name }}.{{ d.table_name }}
               </option>
             {% endfor %}
           </select>
         </label>
+        <p class="hint">Область batch доступна только у таблиц со столбцом партии.</p>
 
         <label>
           Тип проверки

@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
-from dq_monitor.checks import create_check
+from dq_monitor.checks import create_check, validate_scope
 from dq_monitor.errors import error_text
 from dq_monitor.meta.models import SEVERITIES, Connection, Dataset, DqCheck
 from dq_monitor.scheduling import validate_schedule
@@ -104,6 +104,16 @@ def load_catalog(meta_engine: Engine, path: Path) -> LoadReport:
         missing = sorted({s.dataset for s in catalog.checks} - datasets.keys())
         if missing:
             raise CatalogError([f"Датасет {name} не зарегистрирован" for name in missing])
+
+        problems = []
+        for spec in catalog.checks:
+            try:
+                check = create_check(spec.type, spec.params)
+                validate_scope(check, datasets[spec.dataset].batch_column)
+            except ValueError as exc:
+                problems.append(f"{spec.dataset} / {spec.name}: {error_text(exc)}")
+        if problems:
+            raise CatalogError(problems)
 
         existing = {
             (c.dataset_id, c.name): c

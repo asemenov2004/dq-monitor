@@ -204,6 +204,22 @@ def test_edit_and_toggle_preserve_results(client, web_engine):
     assert "Результатов нет" in response.text
 
 
+def test_batch_scope_needs_batch_column(client, web_engine):
+    with Session(web_engine) as s, s.begin():
+        source = s.scalar(select(Connection))
+        s.add(Dataset(connection=source, schema_name="dwh", table_name="customers"))
+    with Session(web_engine) as s:
+        dataset_id = s.scalar(select(Dataset.id).where(Dataset.table_name == "customers"))
+    data = check_data("row_count", min="1") | {"dataset_id": str(dataset_id)}
+    response = post(client, "/checks/new", data | {"p_scope": "batch"})
+    assert response.status_code == 422 and "нет столбца партии" in response.text
+    response = post(client, "/checks/new", data | {"p_scope": "table"})
+    assert "Проверка сохранена" in response.text
+    # Форма знает, у каких таблиц есть столбец партии (для app.js)
+    page = client.get("/checks/new").text
+    assert 'data-batch="no"' in page and 'data-batch="yes"' in page
+
+
 @pytest.mark.parametrize(
     "data",
     [

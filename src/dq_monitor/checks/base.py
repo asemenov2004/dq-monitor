@@ -120,7 +120,8 @@ class Check(ABC):
     def batch_filter(self, ctx: CheckContext, alias: str | None = None) -> tuple[str, dict]:
         """Условие WHERE для ожидаемой партии.
 
-        Пустое, если выбрана вся таблица или у таблицы нет столбца партии (справочник).
+        Пустое, если выбрана вся таблица. Правило batch для таблицы без столбца партии
+        не сохраняется (validate_scope); для старых таких правил условие тоже пустое.
         """
         if self.params.scope == "table" or ctx.batch_column is None:
             return "", {}
@@ -134,6 +135,15 @@ class Check(ABC):
         """Склеивает непустые условия в предложение WHERE."""
         present = [c for c in conditions if c]
         return f" WHERE {' AND '.join(present)}" if present else ""
+
+
+def validate_scope(check: Check, batch_column: str | None) -> None:
+    """Область batch возможна только у таблицы со столбцом партии.
+
+    Без него фильтровать нечего: проверялась бы вся таблица, хотя в правиле указано batch.
+    """
+    if check.params.scope == "batch" and batch_column is None:
+        raise ValueError("У таблицы нет столбца партии: выберите область table")
 
 
 def as_float(value: Any) -> float | None:
