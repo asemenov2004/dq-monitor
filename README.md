@@ -4,35 +4,50 @@
 
 Ядро выполняет проверки качества (полнота, уникальность, свежесть, объём, допустимые значения,
 ссылочная целостность, произвольный SQL), хранит историю метрик и ищет в ней аномалии.
-Хранилище данных в проекте построено на PostgreSQL с тестовым набором TPC-H.
+Правила настраиваются в веб-интерфейсе, проверки запускаются по расписанию из Airflow,
+об инцидентах приходят уведомления на почту и в Mattermost.
+Экспериментальное хранилище построено на PostgreSQL с тестовым набором TPC-H.
 
 ## Требования
 
 - Python 3.12 или новее
 - Docker с Docker Compose
 
-## Запуск
+## Быстрый старт
 
 ```bash
-# 1. Настройки: скопировать пример и при необходимости поправить
+# 1. Настройки и окружение
 cp .env.example .env
-
-# 2. Поднять PostgreSQL (базы warehouse и meta создаются автоматически)
-docker compose up -d
-
-# 3. Виртуальное окружение и установка пакета
 python -m venv .venv
 source .venv/Scripts/activate   # Windows (Git Bash); в Linux/macOS: source .venv/bin/activate
-pip install -e ".[dev,stand]"
+pip install -e ".[web,dev,stand]"
 
-# 4. Проверить подключение к базам
-python -m dq_monitor ping
+# 2. Стенд: PostgreSQL, веб, почта Mailpit, Mattermost, отправка уведомлений (+ Airflow)
+python scripts/mvp.py up --airflow
 
-# 5. Создать таблицы базы метаданных (миграции Alembic)
-alembic upgrade head
+# 3. Полигон TPC-H и набор проверок (один раз; если полигон уже есть, init откажется)
+python -m dq_stand init
+python -m dq_stand load --days 30
+python -m dq_stand register
+python -m dq_monitor checks load checks/tpch.yaml
+python -m dq_monitor checks load checks/tpch-anomalies.yaml
 ```
 
-Модель данных базы метаданных: [docs/erd.md](docs/erd.md).
+`mvp.py up` применяет миграции базы метаданных, создаёт в `.env` локальные пароли и
+настраивает в Mattermost команду, канал и webhook. Повторный запуск безопасен: полигон
+и история проверок сохраняются. `python scripts/mvp.py status` и `stop` показывают
+состояние и останавливают контейнеры (данные остаются).
+
+| Сервис | Адрес | Вход |
+|---|---|---|
+| Приложение | http://localhost:8000 | не нужен |
+| Почта (Mailpit) | http://localhost:8025 | не нужен |
+| Mattermost | http://localhost:8065 | `dqadmin`, пароль `MATTERMOST_ADMIN_PASSWORD` из `.env` |
+| Airflow | http://localhost:8081 | `admin`, пароль `AIRFLOW_ADMIN_PASSWORD` из `.env` |
+
+Демонстрация с инцидентом и уведомлениями: `python scripts/demo.py prepare`, затем
+`run`, `break`, `run`, `repair`, `run`. Пошагово с ожидаемыми результатами:
+[docs/mvp-demo.md](docs/mvp-demo.md). Модель данных базы метаданных: [docs/erd.md](docs/erd.md).
 
 ## Проверки качества
 
@@ -108,9 +123,8 @@ python -m dq_stand cycle --days 30
 
 ## Расписание: Airflow
 
-```bash
-docker compose -f compose.yaml -f compose.airflow.yaml up -d --build
-```
+Запускается в составе стенда (`mvp.py up --airflow`) или отдельно:
+`docker compose -f compose.yaml -f compose.airflow.yaml up -d --build`.
 
 UI: http://localhost:8081, пользователь `admin`, пароль из `AIRFLOW_ADMIN_PASSWORD`
 (по умолчанию `airflow_local_password`). DAG `dq_monitor_checks` изначально на паузе.
@@ -123,36 +137,33 @@ UI: http://localhost:8081, пользователь `admin`, пароль из `
 
 ## Веб-интерфейс
 
-```bash
-pip install -e '.[web,dev,stand]'
-docker compose -f compose.yaml -f compose.web.yaml up -d --build
-```
+Запускается в составе стенда (`mvp.py up`) или отдельно:
+`docker compose -f compose.yaml -f compose.web.yaml up -d --build`.
 
 Открыть http://localhost:8000: формы восьми типов проверок, ручной запуск, графики,
 история и инциденты. Для данных полигона в поле «Время оценки» указывается модельное
 время (`python -m dq_stand status`). Подробности: [docs/web.md](docs/web.md).
 Требования к MVP: [docs/mvp-requirements.md](docs/mvp-requirements.md).
 
-## Полный локальный MVP
+## Уведомления
 
-```bash
-python scripts/mvp.py up --airflow
-```
-
-Команда добавляет Mattermost, почтовый ящик Mailpit и worker уведомлений. Создаёт
-локальные секреты в `.env`, включает доставку; данные полигона сохраняются.
-Первичная подготовка TPC-H описана выше. Пошаговый показ с командами и ожидаемыми
-результатами: [docs/mvp-demo.md](docs/mvp-demo.md).
-
-Почта: http://localhost:8025. Mattermost: http://localhost:8065, пользователь `dqadmin`,
-пароль из `MATTERMOST_ADMIN_PASSWORD` в `.env`. Состояние доставки видно в приложении.
-Mailpit показывает реальные принятые SMTP-письма, внешняя почта в демо не используется.
+Почта и Mattermost; сообщения пишутся в очередь в базе метаданных, отправляет их
+отдельный процесс с повторами. Mailpit принимает настоящие SMTP-письма, но никуда
+их не пересылает: внешняя почта в демонстрации не используется. Журнал отправок
+виден в приложении на странице «Уведомления».
 Устройство очереди и настройка SMTP: [docs/notifications.md](docs/notifications.md).
 Выбор мессенджера: [docs/messengers.md](docs/messengers.md).
-Фактическая реализация MVP, связь с требованиями и измерения для главы 2:
-[docs/mvp-implementation.md](docs/mvp-implementation.md).
+Реализация MVP и измерения: [docs/mvp-implementation.md](docs/mvp-implementation.md).
 
 ## Разработка
+
+Для работы только с ядром достаточно одного PostgreSQL, без остального стенда:
+
+```bash
+docker compose up -d             # PostgreSQL, базы warehouse и meta создаются автоматически
+python -m dq_monitor ping        # проверить подключение к базам
+alembic upgrade head             # создать таблицы базы метаданных
+```
 
 ```bash
 pytest          # тесты (интеграционные создают временные базы, нужен запущенный PostgreSQL)
