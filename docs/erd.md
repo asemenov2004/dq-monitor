@@ -1,6 +1,6 @@
 # Модель данных базы метаданных
 
-Схема соответствует миграции `20261031_c3f5b7d9e021_schedule_slots`.
+Схема соответствует последней миграции `20261108_e5b7d9f1a243_notification_partial_unique`.
 Во всех таблицах заданы первичные и внешние ключи; внешние ключи с `ON DELETE RESTRICT`,
 поэтому удалить запись, на которую ссылается история, невозможно.
 
@@ -81,10 +81,15 @@ erDiagram
     notification {
         int id PK
         int incident_id FK
-        varchar channel "telegram"
+        varchar channel "email или mattermost; telegram остался от этапа 2"
         varchar event "opened или closed"
-        varchar status "sent или failed"
-        text error
+        varchar status "pending, sent или failed"
+        text message "снимок текста сообщения"
+        int attempts "число попыток отправки"
+        timestamptz created_at
+        timestamptz next_attempt_at "когда можно пробовать снова"
+        timestamptz last_attempt_at
+        text error "краткое описание последней ошибки"
         timestamptz sent_at
     }
 ```
@@ -99,4 +104,6 @@ erDiagram
 | check_result | UNIQUE (check_id, scheduled_for) | один результат на cron-интервал; ручные NULL не конфликтуют |
 | incident | уникальный индекс по check_id при state = 'open' | не больше одного открытого инцидента на проверку |
 | incident | CHECK state_consistency | у открытого инцидента нет даты закрытия, у закрытого она обязательна |
+| notification | уникальный индекс (incident_id, channel, event) для email и mattermost | одно событие не попадёт в очередь дважды |
+| notification | CHECK attempts >= 0 | число попыток не отрицательное |
 | все перечисления | CHECK ... IN (...) | недопустимое значение статуса или типа не запишется |

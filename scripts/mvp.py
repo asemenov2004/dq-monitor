@@ -202,6 +202,8 @@ def main():
         print("MVP: http://localhost:" + values.get("WEB_PORT", "8000"))
         print("Почта: http://localhost:" + values.get("MAILPIT_PORT", "8025"))
         print("Чат: http://localhost:" + values.get("MATTERMOST_PORT", "8065"))
+        if args.airflow:
+            print("Airflow: http://localhost:" + values.get("AIRFLOW_PORT", "8081"))
     elif args.command == "status":
         compose(args, "ps")
     else:

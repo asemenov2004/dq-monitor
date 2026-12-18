@@ -94,7 +94,7 @@ python -m dq_stand cycle --days 31
 разогрев. `SKIP` виден в отчёте, не меняет инцидент и сам по себе не делает код выхода ненулевым.
 
 Параметры и ограничения: [docs/anomalies.md](docs/anomalies.md).
-Шпаргалка демонстрации правил: [docs/demo.md](docs/demo.md).
+Сценарий этапа 3 через консоль и SQL-клиент: [docs/demo.md](docs/demo.md).
 
 ## Полигон TPC-H
 
@@ -120,6 +120,8 @@ python -m dq_stand cycle --days 30
 ```
 
 Масштаб данных и начальная дата задаются в `.env` (`STAND_SCALE_FACTOR`, `STAND_START_DATE`).
+Пороги объёма в `checks/tpch.yaml` подобраны для SF 1: на меньшем масштабе правила
+`orders_row_count` и `lineitem_row_count` ожидаемо дают FAIL.
 
 ## Расписание: Airflow
 
